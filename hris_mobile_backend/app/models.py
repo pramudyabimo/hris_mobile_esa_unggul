@@ -1,0 +1,89 @@
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .database import Base
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    role: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class Employee(Base):
+    __tablename__ = "employees"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_code: Mapped[str] = mapped_column(
+        String(32), unique=True, index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    dept: Mapped[str] = mapped_column(String(80), nullable=False)
+    position: Mapped[str] = mapped_column(String(100), nullable=False)
+    tenure_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    tenure_label: Mapped[str] = mapped_column(String(60), nullable=False)
+    overtime_hours: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    satisfaction_score: Mapped[float] = mapped_column(
+        Float, default=3.5, nullable=False
+    )
+    promotion_last_2yrs: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+
+    predictions: Mapped[list["TurnoverPrediction"]] = relationship(
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+    follow_ups: Mapped[list["RetentionFollowUp"]] = relationship(
+        back_populates="employee",
+        cascade="all, delete-orphan",
+    )
+
+
+class TurnoverPrediction(Base):
+    __tablename__ = "turnover_predictions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE"), nullable=False
+    )
+    risk_score: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_label: Mapped[str] = mapped_column(String(20), nullable=False)
+    factors_json: Mapped[str] = mapped_column(Text, nullable=False)
+    predicted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    employee: Mapped["Employee"] = relationship(back_populates="predictions")
+
+
+class RetentionFollowUp(Base):
+    __tablename__ = "retention_follow_ups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE"), nullable=False
+    )
+    action_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    responsible: Mapped[str] = mapped_column(String(120), nullable=False)
+    follow_up_date: Mapped[str] = mapped_column(String(60), nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(40), default="Terjadwal", nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    employee: Mapped["Employee"] = relationship(back_populates="follow_ups")

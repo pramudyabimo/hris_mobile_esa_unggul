@@ -1,0 +1,29 @@
+# Secrets & environment
+.env
+*.env
+!.env.example
+serviceAccountKey.json
+*serviceAccountKey*.json
+
+# Python / Backend
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.db
+*.sqlite3
+
+# Flutter / Frontend
+hris_mobile_frontend/.dart_tool/
+hris_mobile_frontend/build/
+hris_mobile_frontend/.flutter-plugins
+hris_mobile_frontend/.flutter-plugins-dependencies
+hris_mobile_frontend/ios/Pods/
+hris_mobile_frontend/.idea/
+hris_mobile_frontend/*.iml
+hris_mobile_frontend/android/.gradle/
+hris_mobile_frontend/android/local.properties
+
+# OS / IDE
+.DS_Store
+Thumbs.db
