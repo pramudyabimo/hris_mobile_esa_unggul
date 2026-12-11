@@ -31,18 +31,35 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
 
   final _searchController = TextEditingController();
   String _selectedRisk = 'Semua';
+  String _selectedDept = 'Semua';
+  List<String> _departments = ['Semua'];
   late Future<List<Employee>> _future;
 
   @override
   void initState() {
     super.initState();
     _future = widget.apiClient.getEmployees();
+    _loadDepartments();
+  }
+
+  Future<void> _loadDepartments() async {
+    try {
+      final list = await widget.apiClient.getDepartments(activeOnly: true);
+      if (!mounted) return;
+      setState(() {
+        _departments = ['Semua', ...list.map((d) => d.name)];
+        if (!_departments.contains(_selectedDept)) {
+          _selectedDept = 'Semua';
+        }
+      });
+    } catch (_) {}
   }
 
   @override
   void didUpdateWidget(covariant EmployeeListPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.refreshToken != widget.refreshToken) {
+      _loadDepartments();
       _reload();
     }
   }
@@ -57,6 +74,7 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
     setState(() {
       _future = widget.apiClient.getEmployees(
         query: _searchController.text.trim(),
+        dept: _selectedDept == 'Semua' ? '' : _selectedDept,
         riskLabel: _selectedRisk == 'Semua' ? '' : _selectedRisk,
       );
     });
@@ -128,8 +146,16 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
                 final filter = _riskFilters[index];
                 final selected = _selectedRisk == filter;
                 return ChoiceChip(
-                  label: Text(filter),
+                  label: Text(
+                    filter,
+                    style: TextStyle(
+                      color: selected ? Colors.white : AppColors.textPrimary,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
                   selected: selected,
+                  selectedColor: AppColors.navy,
+                  checkmarkColor: Colors.white,
                   onSelected: (_) {
                     setState(() => _selectedRisk = filter);
                     _reload();
@@ -138,6 +164,40 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
               },
             ),
           ),
+          if (_departments.length > 1) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: _departments.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final dept = _departments[index];
+                  final selected = _selectedDept == dept;
+                  return FilterChip(
+                    label: Text(
+                      dept,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: selected ? Colors.white : AppColors.textPrimary,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                    selected: selected,
+                    selectedColor: AppColors.navy,
+                    checkmarkColor: Colors.white,
+                    onSelected: (_) {
+                      setState(() => _selectedDept = dept);
+                      _reload();
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Expanded(
             child: FutureBuilder<List<Employee>>(

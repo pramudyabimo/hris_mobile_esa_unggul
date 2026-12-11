@@ -5,12 +5,14 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../services/notification_service.dart';
+import 'admin_module_page.dart';
 import 'dashboard_page.dart';
 import 'employee_list_page.dart';
 import 'follow_up_list_page.dart';
 import 'login_page.dart';
 import 'notification_page.dart';
 import 'prediction_list_page.dart';
+import 'prediction_simulator_page.dart';
 import 'profile_page.dart';
 import 'reports_page.dart';
 
@@ -38,6 +40,8 @@ class _HRISHomeState extends State<HRISHome> {
   int _selectedIndex = 0;
   int _refreshToken = 0;
   late UserSession _session;
+
+  bool get _isAdmin => _session.role == 'Admin Sistem';
 
   @override
   void initState() {
@@ -80,6 +84,15 @@ class _HRISHomeState extends State<HRISHome> {
     );
   }
 
+  void _openSimulator() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PredictionSimulatorPage(apiClient: widget.apiClient),
+      ),
+    );
+  }
+
   void _openProfile() {
     Navigator.push(
       context,
@@ -111,7 +124,7 @@ class _HRISHomeState extends State<HRISHome> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
+    final pages = <Widget>[
       DashboardPage(
         apiClient: widget.apiClient,
         authService: widget.authService,
@@ -123,6 +136,8 @@ class _HRISHomeState extends State<HRISHome> {
         onOpenFollowUps: _openFollowUps,
         onOpenNotifications: _openNotifications,
         onOpenProfile: _openProfile,
+        onOpenSimulator: _openSimulator,
+        onOpenAdmin: _isAdmin ? () => _selectTab(4) : null,
       ),
       EmployeeListPage(
         apiClient: widget.apiClient,
@@ -135,6 +150,7 @@ class _HRISHomeState extends State<HRISHome> {
         firestoreService: widget.firestoreService,
         refreshToken: _refreshToken,
         onDataChanged: _notifyDataChanged,
+        onOpenSimulator: _openSimulator,
       ),
       ReportsPage(
         apiClient: widget.apiClient,
@@ -142,39 +158,57 @@ class _HRISHomeState extends State<HRISHome> {
         refreshToken: _refreshToken,
         onOpenFollowUps: _openFollowUps,
       ),
+      if (_isAdmin)
+        AdminModulePage(
+          apiClient: widget.apiClient,
+          refreshToken: _refreshToken,
+          onDataChanged: _notifyDataChanged,
+          onOpenFollowUps: _openFollowUps,
+          onOpenNotifications: _openNotifications,
+        ),
     ];
 
+    final destinations = <NavigationDestination>[
+      const NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home_rounded),
+        label: 'Beranda',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.people_outline_rounded),
+        selectedIcon: Icon(Icons.people_rounded),
+        label: 'Karyawan',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.analytics_outlined),
+        selectedIcon: Icon(Icons.analytics_rounded),
+        label: 'Prediksi',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.bar_chart_outlined),
+        selectedIcon: Icon(Icons.bar_chart_rounded),
+        label: 'Laporan',
+      ),
+      if (_isAdmin)
+        const NavigationDestination(
+          icon: Icon(Icons.admin_panel_settings_outlined),
+          selectedIcon: Icon(Icons.admin_panel_settings_rounded),
+          label: 'Admin',
+        ),
+    ];
+
+    final safeIndex = _selectedIndex >= pages.length ? 0 : _selectedIndex;
+
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: pages),
+      body: IndexedStack(index: safeIndex, children: pages),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
         ),
         child: NavigationBar(
-          selectedIndex: _selectedIndex,
+          selectedIndex: safeIndex,
           onDestinationSelected: _selectTab,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Beranda',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: 'Karyawan',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.analytics_outlined),
-              selectedIcon: Icon(Icons.analytics_rounded),
-              label: 'Prediksi',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart_rounded),
-              label: 'Laporan',
-            ),
-          ],
+          destinations: destinations,
         ),
       ),
     );

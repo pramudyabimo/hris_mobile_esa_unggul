@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hris_mobile_frontend/main.dart';
 import 'package:hris_mobile_frontend/models/dashboard_summary.dart';
 import 'package:hris_mobile_frontend/models/employee.dart';
+import 'package:hris_mobile_frontend/models/master_data.dart';
 import 'package:hris_mobile_frontend/services/api_service.dart';
 import 'package:hris_mobile_frontend/services/auth_service.dart';
 import 'package:hris_mobile_frontend/services/firestore_service.dart';
@@ -96,6 +97,15 @@ class FakeHrisApiClient implements HrisApiClient {
     required String identifier,
     required String password,
   }) async {
+    if (identifier.toLowerCase().contains('admin')) {
+      return const UserSession(
+        username: 'admin',
+        email: 'admin@hris.local',
+        fullName: 'Admin Sistem',
+        role: 'Admin Sistem',
+        emailVerified: true,
+      );
+    }
     return const UserSession(
       username: 'staf.hr',
       email: 'hr@hris.local',
@@ -166,6 +176,7 @@ class FakeHrisApiClient implements HrisApiClient {
   @override
   Future<List<Employee>> getEmployees({
     String query = '',
+    String dept = '',
     String riskLabel = '',
   }) async {
     final q = query.trim().toLowerCase();
@@ -173,8 +184,9 @@ class FakeHrisApiClient implements HrisApiClient {
       final matchesQ = q.isEmpty ||
           e.name.toLowerCase().contains(q) ||
           e.id.toLowerCase().contains(q);
+      final matchesDept = dept.isEmpty || e.dept == dept;
       final matchesRisk = riskLabel.isEmpty || e.riskLabel == riskLabel;
-      return matchesQ && matchesRisk;
+      return matchesQ && matchesDept && matchesRisk;
     }).toList();
   }
 
@@ -322,6 +334,12 @@ class FakeHrisApiClient implements HrisApiClient {
   Future<void> markNotificationRead(int notificationId) async {}
 
   @override
+  Future<void> markAllNotificationsRead() async {}
+
+  @override
+  Future<void> deleteNotification(int notificationId) async {}
+
+  @override
   Future<ReportSummary> getReportSummary() async {
     return ReportSummary(
       totalEmployees: _employees.length,
@@ -337,6 +355,303 @@ class FakeHrisApiClient implements HrisApiClient {
       firestoreSyncEnabled: true,
     );
   }
+
+  @override
+  Future<bool> checkHealth() async => true;
+
+  @override
+  Future<ModelInfo> getModelInfo() async => const ModelInfo(
+        algorithm: 'Random Forest Classifier',
+        accuracy: 92.5,
+        precision: 91.0,
+        recall: 90.0,
+        f1Score: 90.5,
+        trainSamples: 320,
+        testSamples: 80,
+        nEstimators: 100,
+        maxDepth: 6,
+        highRiskThreshold: 60.0,
+        mediumRiskThreshold: 35.0,
+        overtimeWarningHours: 20,
+        lowSatisfactionThreshold: 3.0,
+        featureImportances: [
+          FeatureImportanceItem(feature: 'Jam Lembur', importance: 41.2),
+          FeatureImportanceItem(feature: 'Kepuasan Kerja', importance: 37.8),
+          FeatureImportanceItem(feature: 'Masa Kerja', importance: 13.0),
+          FeatureImportanceItem(feature: 'Promosi 2 Tahun', importance: 8.0),
+        ],
+      );
+
+  @override
+  Future<SimulationResult> simulatePrediction({
+    required int tenureMonths,
+    required int overtimeHours,
+    required double satisfactionScore,
+    required bool promotionLast2Yrs,
+  }) async {
+    final isHigh = overtimeHours >= 25 || satisfactionScore <= 2.5;
+    return SimulationResult(
+      riskScore: isHigh ? 78.5 : 18.0,
+      riskLabel: isHigh ? 'Tinggi' : 'Rendah',
+      factors: isHigh
+          ? ['Jam lembur tinggi ($overtimeHours jam/bulan)']
+          : ['Indikator masa kerja, lembur, dan kepuasan relatif stabil'],
+      recommendation: isHigh
+          ? 'Prioritaskan wawancara retensi 1-on-1.'
+          : 'Pertahankan kondisi kerja saat ini.',
+      highRiskThreshold: 60.0,
+      mediumRiskThreshold: 35.0,
+    );
+  }
+
+  @override
+  Future<BatchRecalculateResult> recalculateAllPredictions() async =>
+      BatchRecalculateResult(
+        recalculatedCount: _employees.length,
+        highRiskCount: 1,
+        mediumRiskCount: 1,
+        lowRiskCount: 1,
+        message: 'Berhasil menghitung ulang semua karyawan.',
+      );
+
+  @override
+  Future<List<PredictionHistoryItem>> getPredictionHistory(
+    String employeeCode,
+  ) async =>
+      [
+        PredictionHistoryItem(
+          id: 1,
+          employeeCode: employeeCode,
+          riskScore: 72.0,
+          riskLabel: 'Tinggi',
+          factors: const ['Jam lembur tinggi (34 jam/bulan)'],
+          predictedAt: '2026-12-11T10:00:00Z',
+        ),
+      ];
+
+  final List<DepartmentItem> _departments = [
+    const DepartmentItem(
+      id: 1,
+      code: 'OPS',
+      name: 'Operasional',
+      description: 'Divisi operasional',
+      employeeCount: 1,
+    ),
+    const DepartmentItem(
+      id: 2,
+      code: 'IT',
+      name: 'IT',
+      description: 'Divisi IT',
+      employeeCount: 1,
+    ),
+  ];
+
+  @override
+  Future<List<DepartmentItem>> getDepartments({bool activeOnly = false}) async =>
+      List.of(_departments);
+
+  @override
+  Future<DepartmentItem> createDepartment({
+    required String code,
+    required String name,
+    String description = '',
+  }) async {
+    final d = DepartmentItem(
+      id: _departments.length + 1,
+      code: code,
+      name: name,
+      description: description,
+    );
+    _departments.add(d);
+    return d;
+  }
+
+  @override
+  Future<DepartmentItem> updateDepartment({
+    required int id,
+    String? code,
+    String? name,
+    String? description,
+    bool? isActive,
+  }) async =>
+      _departments.firstWhere((d) => d.id == id);
+
+  @override
+  Future<void> deleteDepartment(int id) async =>
+      _departments.removeWhere((d) => d.id == id);
+
+  @override
+  Future<List<PositionItem>> getPositions({
+    String departmentName = '',
+    bool activeOnly = false,
+  }) async =>
+      const [
+        PositionItem(
+          id: 1,
+          name: 'Staff Operasional',
+          departmentName: 'Operasional',
+          level: 'Staff',
+        ),
+      ];
+
+  @override
+  Future<PositionItem> createPosition({
+    required String name,
+    required String departmentName,
+    required String level,
+  }) async =>
+      PositionItem(
+        id: 2,
+        name: name,
+        departmentName: departmentName,
+        level: level,
+      );
+
+  @override
+  Future<PositionItem> updatePosition({
+    required int id,
+    String? name,
+    String? departmentName,
+    String? level,
+    bool? isActive,
+  }) async =>
+      PositionItem(
+        id: id,
+        name: name ?? 'Staff',
+        departmentName: departmentName ?? 'IT',
+        level: level ?? 'Staff',
+      );
+
+  @override
+  Future<void> deletePosition(int id) async {}
+
+  @override
+  Future<List<ActionTypeItem>> getActionTypes({bool activeOnly = false}) async =>
+      const [
+        ActionTypeItem(
+          id: 1,
+          name: 'Wawancara retensi',
+          description: 'Diskusi 1-on-1',
+          defaultPriority: 'Tinggi',
+        ),
+      ];
+
+  @override
+  Future<ActionTypeItem> createActionType({
+    required String name,
+    String description = '',
+    String defaultPriority = 'Sedang',
+  }) async =>
+      ActionTypeItem(
+        id: 2,
+        name: name,
+        description: description,
+        defaultPriority: defaultPriority,
+      );
+
+  @override
+  Future<ActionTypeItem> updateActionType({
+    required int id,
+    String? name,
+    String? description,
+    String? defaultPriority,
+    bool? isActive,
+  }) async =>
+      ActionTypeItem(
+        id: id,
+        name: name ?? 'Wawancara retensi',
+        description: description ?? '',
+        defaultPriority: defaultPriority ?? 'Sedang',
+      );
+
+  @override
+  Future<void> deleteActionType(int id) async {}
+
+  @override
+  Future<AdminOverview> getAdminOverview() async => const AdminOverview(
+        departmentsCount: 2,
+        positionsCount: 1,
+        actionTypesCount: 1,
+        usersCount: 3,
+        employeesCount: 3,
+        followUpsCount: 1,
+        predictionsCount: 3,
+        notificationsCount: 1,
+        modelAccuracy: 92.5,
+        firestoreSyncEnabled: true,
+      );
+
+  @override
+  Future<List<AdminUserItem>> getAdminUsers() async => const [
+        AdminUserItem(
+          id: 1,
+          username: 'admin',
+          email: 'admin@hris.local',
+          fullName: 'Admin Sistem',
+          role: 'Admin Sistem',
+        ),
+      ];
+
+  @override
+  Future<AdminUserItem> createAdminUser({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+  }) async =>
+      AdminUserItem(
+        id: 2,
+        username: email.split('@').first,
+        email: email,
+        fullName: fullName,
+        role: role,
+      );
+
+  @override
+  Future<AdminUserItem> updateAdminUser({
+    required int id,
+    String? fullName,
+    String? role,
+    bool? emailVerified,
+  }) async =>
+      AdminUserItem(
+        id: id,
+        username: 'user',
+        email: 'user@hris.local',
+        fullName: fullName ?? 'User',
+        role: role ?? 'Staf HR',
+      );
+
+  @override
+  Future<void> deleteAdminUser(int id) async {}
+
+  @override
+  Future<ModelSettingItem> getModelSettings() async => const ModelSettingItem(
+        nEstimators: 100,
+        maxDepth: 6,
+        highRiskThreshold: 60.0,
+        mediumRiskThreshold: 35.0,
+        overtimeWarningHours: 20,
+        lowSatisfactionThreshold: 3.0,
+      );
+
+  @override
+  Future<ModelSettingItem> updateModelSettings({
+    required int nEstimators,
+    required int maxDepth,
+    required double highRiskThreshold,
+    required double mediumRiskThreshold,
+    required int overtimeWarningHours,
+    required double lowSatisfactionThreshold,
+  }) async =>
+      ModelSettingItem(
+        nEstimators: nEstimators,
+        maxDepth: maxDepth,
+        highRiskThreshold: highRiskThreshold,
+        mediumRiskThreshold: mediumRiskThreshold,
+        overtimeWarningHours: overtimeWarningHours,
+        lowSatisfactionThreshold: lowSatisfactionThreshold,
+      );
 }
 
 class FakeAuthService implements HrisAuthService {
@@ -601,5 +916,43 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Detail Karyawan'), findsOneWidget);
+  });
+
+  testWidgets('Skenario 8: Admin Sistem login opens Modul Admin & Master Data',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_buildTestApp());
+
+    final adminChip = find.text('Admin Sistem');
+    await tester.ensureVisible(adminChip);
+    await tester.pumpAndSettle();
+    await tester.tap(adminChip);
+    await tester.pumpAndSettle();
+
+    final loginBtn = find.text('MASUK');
+    await tester.ensureVisible(loginBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Halo, Admin Sistem'), findsOneWidget);
+    await _tapNavTab(tester, 'Admin');
+    expect(find.text('Modul Admin'), findsOneWidget);
+    expect(find.text('Ringkasan Data Master'), findsOneWidget);
+  });
+
+  testWidgets('Skenario 9: Random Forest Simulator runs What-If prediction',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_buildTestApp());
+    await tester.tap(find.text('MASUK'));
+    await tester.pumpAndSettle();
+
+    await _tapNavTab(tester, 'Prediksi');
+    expect(find.text('Model Random Forest Aktif'), findsOneWidget);
+
+    await tester.tap(find.text('Buka Simulasi Skenario Random Forest'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simulasi Random Forest'), findsOneWidget);
+    expect(find.text('Pilih Skenario Uji Cepat'), findsOneWidget);
   });
 }

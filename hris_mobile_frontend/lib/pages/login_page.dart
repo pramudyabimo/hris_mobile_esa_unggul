@@ -34,7 +34,29 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   bool _isGoogleLoading = false;
   bool _obscurePassword = true;
+  bool? _serverOnline;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBackendHealth();
+  }
+
+  Future<void> _checkBackendHealth() async {
+    final ok = await widget.apiClient.checkHealth();
+    if (mounted) {
+      setState(() => _serverOnline = ok);
+    }
+  }
+
+  void _fillDemoAccount(String email, String password) {
+    setState(() {
+      _emailController.text = email;
+      _passwordController.text = password;
+      _errorMessage = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -311,6 +333,56 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   Wrap(
                     alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.admin_panel_settings_outlined,
+                          size: 16,
+                          color: AppColors.navy,
+                        ),
+                        label: const Text('Admin Sistem'),
+                        onPressed: busy
+                            ? null
+                            : () => _fillDemoAccount(
+                                  'admin@hris.local',
+                                  'admin123',
+                                ),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.badge_outlined,
+                          size: 16,
+                          color: AppColors.blue,
+                        ),
+                        label: const Text('Staf HR'),
+                        onPressed: busy
+                            ? null
+                            : () => _fillDemoAccount(
+                                  'hr@hris.local',
+                                  'hr123',
+                                ),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.manage_accounts_outlined,
+                          size: 16,
+                          color: AppColors.green,
+                        ),
+                        label: const Text('Manajer HR'),
+                        onPressed: busy
+                            ? null
+                            : () => _fillDemoAccount(
+                                  'manajer@hris.local',
+                                  'manajer123',
+                                ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const Text(
@@ -323,11 +395,40 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Akses peran: Admin Sistem • Staf HR • Manajer HR',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _serverOnline == true
+                            ? Icons.cloud_done_outlined
+                            : _serverOnline == false
+                                ? Icons.cloud_off_rounded
+                                : Icons.sync_rounded,
+                        size: 14,
+                        color: _serverOnline == true
+                            ? AppColors.green
+                            : _serverOnline == false
+                                ? AppColors.red
+                                : AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _serverOnline == true
+                            ? 'Backend API terhubung'
+                            : _serverOnline == false
+                                ? 'Backend API belum merespons'
+                                : 'Memeriksa koneksi server...',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _serverOnline == true
+                              ? AppColors.green
+                              : _serverOnline == false
+                                  ? AppColors.red
+                                  : AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

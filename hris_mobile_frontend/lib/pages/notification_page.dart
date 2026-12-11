@@ -83,6 +83,20 @@ class _NotificationPageState extends State<NotificationPage> {
     } catch (_) {}
   }
 
+  Future<void> _markAllRead() async {
+    try {
+      await widget.apiClient.markAllNotificationsRead();
+      widget.onDataChanged();
+      _reload();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Semua notifikasi ditandai sudah dibaca.'),
+        ),
+      );
+    } catch (_) {}
+  }
+
   IconData _iconForCategory(String category) {
     switch (category) {
       case 'high_risk':
@@ -239,6 +253,11 @@ class _NotificationPageState extends State<NotificationPage> {
       appBar: AppBar(
         title: const Text('Pusat Notifikasi'),
         actions: [
+          IconButton(
+            onPressed: _markAllRead,
+            icon: const Icon(Icons.done_all_rounded),
+            tooltip: 'Tandai semua dibaca',
+          ),
           IconButton(
             onPressed: _sendingTest ? null : _sendTestNotification,
             icon: _sendingTest

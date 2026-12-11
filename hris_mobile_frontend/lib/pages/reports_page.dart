@@ -361,20 +361,56 @@ class _ReportsPageState extends State<ReportsPage> {
                   runSpacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('Prediksi Turnover'),
+                      label: Text(
+                        'Prediksi Turnover',
+                        style: TextStyle(
+                          color: _selectedCollection == 0
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          fontWeight: _selectedCollection == 0
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
                       selected: _selectedCollection == 0,
+                      selectedColor: AppColors.navy,
+                      checkmarkColor: Colors.white,
                       onSelected: (_) =>
                           setState(() => _selectedCollection = 0),
                     ),
                     ChoiceChip(
-                      label: const Text('Tindak Lanjut'),
+                      label: Text(
+                        'Tindak Lanjut',
+                        style: TextStyle(
+                          color: _selectedCollection == 1
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          fontWeight: _selectedCollection == 1
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
                       selected: _selectedCollection == 1,
+                      selectedColor: AppColors.navy,
+                      checkmarkColor: Colors.white,
                       onSelected: (_) =>
                           setState(() => _selectedCollection = 1),
                     ),
                     ChoiceChip(
-                      label: const Text('Log Notifikasi'),
+                      label: Text(
+                        'Log Notifikasi',
+                        style: TextStyle(
+                          color: _selectedCollection == 2
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          fontWeight: _selectedCollection == 2
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
                       selected: _selectedCollection == 2,
+                      selectedColor: AppColors.navy,
+                      checkmarkColor: Colors.white,
                       onSelected: (_) =>
                           setState(() => _selectedCollection = 2),
                     ),

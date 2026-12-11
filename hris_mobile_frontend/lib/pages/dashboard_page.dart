@@ -19,6 +19,8 @@ class DashboardPage extends StatefulWidget {
     this.onOpenFollowUps,
     this.onOpenNotifications,
     this.onOpenProfile,
+    this.onOpenSimulator,
+    this.onOpenAdmin,
   });
 
   final HrisApiClient apiClient;
@@ -31,6 +33,8 @@ class DashboardPage extends StatefulWidget {
   final VoidCallback? onOpenFollowUps;
   final VoidCallback? onOpenNotifications;
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenSimulator;
+  final VoidCallback? onOpenAdmin;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -343,6 +347,58 @@ class _DashboardPageState extends State<DashboardPage> {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: widget.onOpenPredictions,
                 ),
+                const Divider(),
+                ListTile(
+                  leading: Container(
+                    height: 38,
+                    width: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.navy.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.science_outlined,
+                      color: AppColors.navy,
+                      size: 20,
+                    ),
+                  ),
+                  title: const Text(
+                    'Simulasi skenario Random Forest',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'Uji perubahan lembur, kepuasan & promosi secara interaktif',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: widget.onOpenSimulator,
+                ),
+                if (widget.onOpenAdmin != null) ...[
+                  const Divider(),
+                  ListTile(
+                    leading: Container(
+                      height: 38,
+                      width: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.green.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.admin_panel_settings_outlined,
+                        color: AppColors.green,
+                        size: 20,
+                      ),
+                    ),
+                    title: const Text(
+                      'Modul Admin (Data Master & ML)',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      'Kelola departemen, jabatan, pengguna & threshold model',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: widget.onOpenAdmin,
+                  ),
+                ],
                 const Divider(),
                 ListTile(
                   leading: Container(

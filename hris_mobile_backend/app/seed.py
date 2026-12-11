@@ -4,10 +4,14 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .ml.turnover_model import turnover_model
+from .ml.turnover_model import ModelConfig, turnover_model
 from .models import (
+    ActionType,
+    Department,
     Employee,
+    ModelSetting,
     NotificationLog,
+    Position,
     RetentionFollowUp,
     TurnoverPrediction,
     User,
@@ -30,6 +34,118 @@ def format_tenure_label(months: int) -> str:
 
 
 def seed_initial_data(db: Session) -> None:
+    if db.scalar(select(ModelSetting.id).limit(1)) is None:
+        setting = ModelSetting(
+            n_estimators=100,
+            max_depth=6,
+            high_risk_threshold=60.0,
+            medium_risk_threshold=35.0,
+            overtime_warning_hours=20,
+            low_satisfaction_threshold=3.0,
+        )
+        db.add(setting)
+        db.commit()
+        db.refresh(setting)
+        firestore_sync.sync_document(
+            "model_settings",
+            "active",
+            {
+                "n_estimators": setting.n_estimators,
+                "max_depth": setting.max_depth,
+                "high_risk_threshold": setting.high_risk_threshold,
+                "medium_risk_threshold": setting.medium_risk_threshold,
+                "overtime_warning_hours": setting.overtime_warning_hours,
+                "low_satisfaction_threshold": setting.low_satisfaction_threshold,
+            },
+        )
+    else:
+        setting = db.scalar(select(ModelSetting).limit(1))
+        if setting is not None:
+            turnover_model.reconfigure(
+                ModelConfig(
+                    n_estimators=setting.n_estimators,
+                    max_depth=setting.max_depth,
+                    high_risk_threshold=setting.high_risk_threshold,
+                    medium_risk_threshold=setting.medium_risk_threshold,
+                    overtime_warning_hours=setting.overtime_warning_hours,
+                    low_satisfaction_threshold=setting.low_satisfaction_threshold,
+                )
+            )
+
+    if db.scalar(select(Department.id).limit(1)) is None:
+        departments = [
+            Department(code="OPS", name="Operasional", description="Divisi operasional lapangan dan logistik"),
+            Department(code="IT", name="IT", description="Divisi teknologi informasi dan pengembangan sistem"),
+            Department(code="FIN", name="Keuangan", description="Divisi keuangan, akuntansi, dan perpajakan"),
+            Department(code="HR", name="HR", description="Divisi sumber daya manusia dan rekrutmen"),
+            Department(code="MKT", name="Pemasaran", description="Divisi pemasaran digital dan pengembangan bisnis"),
+        ]
+        db.add_all(departments)
+        db.commit()
+        for d in departments:
+            firestore_sync.sync_document(
+                "departments",
+                str(d.id),
+                {
+                    "id": d.id,
+                    "code": d.code,
+                    "name": d.name,
+                    "description": d.description,
+                    "is_active": d.is_active,
+                },
+            )
+
+    if db.scalar(select(Position.id).limit(1)) is None:
+        positions = [
+            Position(name="Staff Operasional", department_name="Operasional", level="Staff"),
+            Position(name="Team Leader", department_name="Operasional", level="Supervisor"),
+            Position(name="Warehouse Supervisor", department_name="Operasional", level="Supervisor"),
+            Position(name="Junior Developer", department_name="IT", level="Junior"),
+            Position(name="System Analyst", department_name="IT", level="Senior"),
+            Position(name="Financial Analyst", department_name="Keuangan", level="Senior"),
+            Position(name="Tax Specialist", department_name="Keuangan", level="Specialist"),
+            Position(name="HR Officer", department_name="HR", level="Staff"),
+            Position(name="Recruitment Specialist", department_name="HR", level="Specialist"),
+            Position(name="Digital Marketing", department_name="Pemasaran", level="Staff"),
+        ]
+        db.add_all(positions)
+        db.commit()
+        for p in positions:
+            firestore_sync.sync_document(
+                "positions",
+                str(p.id),
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "department_name": p.department_name,
+                    "level": p.level,
+                    "is_active": p.is_active,
+                },
+            )
+
+    if db.scalar(select(ActionType.id).limit(1)) is None:
+        action_types = [
+            ActionType(name="Wawancara retensi", description="Sesi diskusi 1-on-1 untuk menggali kendala karyawan", default_priority="Tinggi"),
+            ActionType(name="Pengembangan karier", description="Penyusunan jalur promosi, mentoring, atau pelatihan", default_priority="Sedang"),
+            ActionType(name="Evaluasi beban kerja", description="Penyesuaian jadwal shift dan pengurangan jam lembur", default_priority="Tinggi"),
+            ActionType(name="Review kompensasi", description="Peninjauan ulang paket remunerasi dan tunjangan", default_priority="Tinggi"),
+            ActionType(name="Konseling & dukungan tim", description="Mediasi lingkungan kerja dan dukungan psikologis", default_priority="Sedang"),
+        ]
+        db.add_all(action_types)
+        db.commit()
+        for a in action_types:
+            firestore_sync.sync_document(
+                "action_types",
+                str(a.id),
+                {
+                    "id": a.id,
+                    "name": a.name,
+                    "description": a.description,
+                    "default_priority": a.default_priority,
+                    "is_active": a.is_active,
+                },
+            )
+
     if db.scalar(select(User.id).limit(1)) is None:
         users = [
             User(

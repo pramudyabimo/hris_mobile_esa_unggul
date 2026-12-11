@@ -158,3 +158,110 @@ def test_health_and_auth_and_flows():
         # Clean up test employee
         deleted_emp = client.delete(f"/api/employees/{new_code}")
         assert deleted_emp.status_code == 204
+
+
+def test_admin_master_data_and_ml_endpoints():
+    with TestClient(app) as client:
+        suffix = uuid.uuid4().hex[:6].upper()
+
+        # 1. Admin Overview
+        overview = client.get("/api/admin/overview")
+        assert overview.status_code == 200
+        assert overview.json()["departments_count"] >= 5
+        assert overview.json()["positions_count"] >= 5
+        assert overview.json()["action_types_count"] >= 4
+
+        # 2. Master Department CRUD
+        created_dept = client.post(
+            "/api/master/departments",
+            json={
+                "code": f"D{suffix[:4]}",
+                "name": f"Divisi Uji {suffix}",
+                "description": "Departemen pengujian otomatis",
+            },
+        )
+        assert created_dept.status_code == 201
+        dept_id = created_dept.json()["id"]
+
+        updated_dept = client.put(
+            f"/api/master/departments/{dept_id}",
+            json={"description": "Deskripsi diperbarui"},
+        )
+        assert updated_dept.status_code == 200
+        assert updated_dept.json()["description"] == "Deskripsi diperbarui"
+
+        assert client.delete(f"/api/master/departments/{dept_id}").status_code == 204
+
+        # 3. Master Position CRUD
+        created_pos = client.post(
+            "/api/master/positions",
+            json={
+                "name": f"Jabatan Uji {suffix}",
+                "department_name": "IT",
+                "level": "Senior",
+            },
+        )
+        assert created_pos.status_code == 201
+        pos_id = created_pos.json()["id"]
+        assert client.delete(f"/api/master/positions/{pos_id}").status_code == 204
+
+        # 4. Master Action Type CRUD
+        created_act = client.post(
+            "/api/master/action-types",
+            json={
+                "name": f"Tindakan Uji {suffix}",
+                "description": "Uji tindakan retensi",
+                "default_priority": "Tinggi",
+            },
+        )
+        assert created_act.status_code == 201
+        act_id = created_act.json()["id"]
+        assert client.delete(f"/api/master/action-types/{act_id}").status_code == 204
+
+        # 5. Admin User CRUD
+        created_user = client.post(
+            "/api/admin/users",
+            json={
+                "full_name": "Admin Uji",
+                "email": f"uji.{suffix.lower()}@hris.local",
+                "password": "password123",
+                "role": "Manajer HR",
+            },
+        )
+        assert created_user.status_code == 201
+        user_id = created_user.json()["id"]
+
+        updated_user = client.put(
+            f"/api/admin/users/{user_id}",
+            json={"role": "Staf HR"},
+        )
+        assert updated_user.status_code == 200
+        assert updated_user.json()["role"] == "Staf HR"
+        assert client.delete(f"/api/admin/users/{user_id}").status_code == 204
+
+        # 6. Random Forest Model Info, Settings & Simulation
+        info = client.get("/api/predictions/model-info")
+        assert info.status_code == 200
+        assert info.json()["accuracy"] > 50.0
+        assert len(info.json()["feature_importances"]) == 4
+
+        sim = client.post(
+            "/api/predictions/simulate",
+            json={
+                "tenure_months": 12,
+                "overtime_hours": 38,
+                "satisfaction_score": 1.8,
+                "promotion_last_2yrs": False,
+            },
+        )
+        assert sim.status_code == 200
+        assert sim.json()["risk_label"] == "Tinggi"
+        assert len(sim.json()["recommendation"]) > 10
+
+        recalc_all = client.post("/api/predictions/recalculate-all")
+        assert recalc_all.status_code == 200
+        assert recalc_all.json()["recalculated_count"] >= 5
+
+        history = client.get("/api/predictions/EMP-024/history")
+        assert history.status_code == 200
+        assert len(history.json()) >= 1

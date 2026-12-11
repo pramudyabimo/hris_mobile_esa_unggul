@@ -183,17 +183,31 @@ class AppTheme {
         backgroundColor: AppColors.surface,
         selectedColor: AppColors.navy,
         checkmarkColor: Colors.white,
-        labelStyle: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: AppColors.textPrimary,
-        ),
+        labelStyle: WidgetStateTextStyle.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            );
+          }
+          return const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textPrimary,
+          );
+        }),
         secondaryLabelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: Colors.white,
         ),
-        side: const BorderSide(color: AppColors.border),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: AppColors.navy);
+          }
+          return const BorderSide(color: AppColors.border);
+        }),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../models/dashboard_summary.dart';
 import '../models/employee.dart';
+import '../models/master_data.dart';
 import '../services/api_service.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import 'employee_form_page.dart';
 import 'follow_up_page.dart';
+import 'prediction_simulator_page.dart';
 
 class EmployeeDetailPage extends StatefulWidget {
   const EmployeeDetailPage({
@@ -30,6 +32,7 @@ class EmployeeDetailPage extends StatefulWidget {
 class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
   late Employee _employee;
   late Future<List<FollowUpItem>> _followUpsFuture;
+  late Future<List<PredictionHistoryItem>> _historyFuture;
   bool _recalculating = false;
 
   @override
@@ -38,12 +41,19 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
     _employee = widget.employee;
     _followUpsFuture =
         widget.apiClient.getFollowUps(employeeCode: _employee.id);
+    _historyFuture = widget.apiClient.getPredictionHistory(_employee.id);
   }
 
   void _reloadFollowUps() {
     setState(() {
       _followUpsFuture =
           widget.apiClient.getFollowUps(employeeCode: _employee.id);
+    });
+  }
+
+  void _reloadHistory() {
+    setState(() {
+      _historyFuture = widget.apiClient.getPredictionHistory(_employee.id);
     });
   }
 
@@ -54,6 +64,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
           await widget.apiClient.recalculatePrediction(_employee.id);
       if (!mounted) return;
       setState(() => _employee = updated);
+      _reloadHistory();
       widget.onDataChanged();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -86,6 +97,7 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
     );
     if (updated != null && mounted) {
       setState(() => _employee = updated);
+      _reloadHistory();
       widget.onDataChanged();
     }
   }
@@ -244,6 +256,74 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PredictionSimulatorPage(
+                    apiClient: widget.apiClient,
+                    initialEmployee: _employee,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.science_outlined, size: 18),
+            label: const Text('Simulasi Ubah Skenario (What-If)'),
+          ),
+          const SizedBox(height: 22),
+          const SectionTitle('Riwayat Prediksi Random Forest'),
+          FutureBuilder<List<PredictionHistoryItem>>(
+            future: _historyFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final history = snapshot.data ?? const [];
+              if (history.isEmpty) {
+                return const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Text(
+                      'Belum ada riwayat prediksi tersimpan.',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                );
+              }
+              return Card(
+                child: Column(
+                  children: history.take(5).map((h) {
+                    final isLast = h == history.take(5).last;
+                    return Column(
+                      children: [
+                        ListTile(
+                          dense: true,
+                          title: Text(
+                            'Skor ${h.riskScore.toStringAsFixed(1)}% (${h.riskLabel})',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            h.factors.isNotEmpty
+                                ? h.factors.first
+                                : h.predictedAt,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: RiskBadge(label: h.riskLabel),
+                        ),
+                        if (!isLast) const Divider(),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 22),
           const SectionTitle('Riwayat Tindak Lanjut'),
