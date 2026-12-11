@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "586933438418",
+    "project_id": "hris-mobile-2759a",
+    "storage_bucket": "hris-mobile-2759a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:586933438418:android:35402d69ec33105d1aaa0b",
+        "android_client_info": {
+          "package_name": "com.example.hris_mobile_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDw8d1YwR3XU_isuwHr5Xtt_qgKwu_F_FA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

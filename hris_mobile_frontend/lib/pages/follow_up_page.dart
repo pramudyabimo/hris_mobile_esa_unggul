@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/employee.dart';
 import '../services/api_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
 
 class FollowUpPage extends StatefulWidget {
   const FollowUpPage({
@@ -112,67 +114,98 @@ class _FollowUpPageState extends State<FollowUpPage> {
           children: [
             Card(
               child: ListTile(
-                title: Text(widget.employee.name),
-                subtitle: Text(widget.employee.id),
-                leading: const Icon(Icons.person),
-              ),
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _action,
-              decoration: const InputDecoration(
-                labelText: 'Jenis tindakan',
-                border: OutlineInputBorder(),
-              ),
-              items: _actionTypes
-                  .map(
-                    (type) => DropdownMenuItem(value: type, child: Text(type)),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _action = value ?? _action),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _responsibleController,
-              decoration: const InputDecoration(
-                labelText: 'Penanggung jawab',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) =>
-                  value == null || value.trim().isEmpty ? 'Wajib diisi' : null,
-            ),
-            const SizedBox(height: 16),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Tanggal tindak lanjut',
-                border: OutlineInputBorder(),
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: Text(_date)),
-                  TextButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.calendar_today),
-                    label: const Text('Pilih'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.navy.withValues(alpha: 0.1),
+                  foregroundColor: AppColors.navy,
+                  child: Text(
+                    widget.employee.initials,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                ],
+                ),
+                title: Text(
+                  widget.employee.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text('${widget.employee.id} • ${widget.employee.dept}'),
+                trailing: RiskBadge(
+                  label: widget.employee.riskLabel,
+                  scoreText: widget.employee.risk,
+                ),
               ),
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _noteController,
-              minLines: 3,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Catatan',
-                hintText: 'Tuliskan catatan tindak lanjut...',
-                border: OutlineInputBorder(),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _action,
+                      decoration: const InputDecoration(
+                        labelText: 'Jenis tindakan',
+                      ),
+                      items: _actionTypes
+                          .map(
+                            (type) => DropdownMenuItem(
+                              value: type,
+                              child: Text(type),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _action = value ?? _action),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _responsibleController,
+                      decoration: const InputDecoration(
+                        labelText: 'Penanggung jawab',
+                        hintText: 'Contoh: Manajer HR',
+                      ),
+                      validator: (value) => value == null || value.trim().isEmpty
+                          ? 'Wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                    InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Tanggal tindak lanjut',
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(_date)),
+                          TextButton.icon(
+                            onPressed: _pickDate,
+                            icon: const Icon(Icons.calendar_today_outlined,
+                                size: 18),
+                            label: const Text('Pilih'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _noteController,
+                      minLines: 3,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: 'Catatan',
+                        hintText: 'Tuliskan rencana atau hasil diskusi...',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
             FilledButton.icon(
               onPressed: _submitting ? null : _submit,
-              icon: const Icon(Icons.save),
+              icon: const Icon(Icons.save_outlined),
               label: Text(
                 _submitting ? 'MENYIMPAN...' : 'SIMPAN TINDAK LANJUT',
               ),

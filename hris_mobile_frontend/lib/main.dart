@@ -1,18 +1,48 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'firebase_options.dart';
 import 'pages/login_page.dart';
 import 'services/api_service.dart';
+import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 
-void main() => runApp(HRISApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase belum terinisialisasi (mode fallback aktif): $e');
+  }
+  runApp(HRISApp());
+}
 
 class HRISApp extends StatelessWidget {
   HRISApp({
     super.key,
     HrisApiClient? apiClient,
-  }) : apiClient = apiClient ?? HttpHrisApiClient();
+    HrisAuthService? authService,
+    HrisNotificationService? notificationService,
+    HrisFirestoreService? firestoreService,
+  })  : apiClient = apiClient ?? HttpHrisApiClient(),
+        authService = authService ??
+            FirebaseHrisAuthService(
+              apiClient: apiClient ?? HttpHrisApiClient(),
+            ),
+        notificationService = notificationService ??
+            FirebaseNotificationService(
+              apiClient: apiClient ?? HttpHrisApiClient(),
+            ),
+        firestoreService = firestoreService ?? CloudFirestoreService();
 
   final HrisApiClient apiClient;
+  final HrisAuthService authService;
+  final HrisNotificationService notificationService;
+  final HrisFirestoreService firestoreService;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +50,12 @@ class HRISApp extends StatelessWidget {
       title: 'HRIS Mobile',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: LoginPage(apiClient: apiClient),
+      home: LoginPage(
+        apiClient: apiClient,
+        authService: authService,
+        notificationService: notificationService,
+        firestoreService: firestoreService,
+      ),
     );
   }
 }

@@ -2,16 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../models/employee.dart';
 import '../services/api_service.dart';
+import '../services/firestore_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common_widgets.dart';
 import 'employee_detail_page.dart';
+import 'employee_form_page.dart';
 
 class EmployeeListPage extends StatefulWidget {
   const EmployeeListPage({
     super.key,
     required this.apiClient,
+    required this.firestoreService,
+    required this.refreshToken,
     required this.onDataChanged,
   });
 
   final HrisApiClient apiClient;
+  final HrisFirestoreService firestoreService;
+  final int refreshToken;
   final VoidCallback onDataChanged;
 
   @override
@@ -19,13 +27,24 @@ class EmployeeListPage extends StatefulWidget {
 }
 
 class _EmployeeListPageState extends State<EmployeeListPage> {
+  static const List<String> _riskFilters = ['Semua', 'Tinggi', 'Sedang', 'Rendah'];
+
   final _searchController = TextEditingController();
+  String _selectedRisk = 'Semua';
   late Future<List<Employee>> _future;
 
   @override
   void initState() {
     super.initState();
     _future = widget.apiClient.getEmployees();
+  }
+
+  @override
+  void didUpdateWidget(covariant EmployeeListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshToken != widget.refreshToken) {
+      _reload();
+    }
   }
 
   @override
@@ -38,30 +57,88 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
     setState(() {
       _future = widget.apiClient.getEmployees(
         query: _searchController.text.trim(),
+        riskLabel: _selectedRisk == 'Semua' ? '' : _selectedRisk,
       );
     });
+  }
+
+  Future<void> _openCreateEmployee() async {
+    final created = await Navigator.push<Employee>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EmployeeFormPage(apiClient: widget.apiClient),
+      ),
+    );
+    if (created != null) {
+      widget.onDataChanged();
+      _reload();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Data Karyawan')),
+      appBar: AppBar(
+        title: const Text('Data Karyawan'),
+        actions: [
+          IconButton(
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Muat ulang',
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openCreateEmployee,
+        backgroundColor: AppColors.navy,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_alt_1_rounded),
+        label: const Text('Tambah'),
+      ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: TextField(
               controller: _searchController,
               onChanged: (_) => _reload(),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded),
                 hintText: 'Cari nama atau ID karyawan',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        onPressed: () {
+                          _searchController.clear();
+                          _reload();
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                      )
+                    : null,
               ),
             ),
           ),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: _riskFilters.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final filter = _riskFilters[index];
+                final selected = _selectedRisk == filter;
+                return ChoiceChip(
+                  label: Text(filter),
+                  selected: selected,
+                  onSelected: (_) {
+                    setState(() => _selectedRisk = filter);
+                    _reload();
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: FutureBuilder<List<Employee>>(
               future: _future,
@@ -70,55 +147,86 @@ class _EmployeeListPageState extends State<EmployeeListPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Gagal memuat karyawan:\n${snapshot.error}',
-                            textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: _reload,
-                          child: const Text('Coba Lagi'),
-                        ),
-                      ],
-                    ),
+                  return ErrorStateView(
+                    message: 'Gagal memuat karyawan:\n${snapshot.error}',
+                    onRetry: _reload,
                   );
                 }
 
                 final list = snapshot.data ?? const [];
                 if (list.isEmpty) {
-                  return const Center(
-                    child: Text('Karyawan tidak ditemukan.'),
+                  return const EmptyStateView(
+                    icon: Icons.person_search_rounded,
+                    title: 'Karyawan tidak ditemukan',
+                    subtitle: 'Coba ubah kata kunci pencarian atau filter risiko.',
                   );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: list.length,
-                  itemBuilder: (context, index) {
-                    final employee = list[index];
-                    return Card(
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text(employee.initials)),
-                        title: Text(employee.name),
-                        subtitle: Text('${employee.id} • ${employee.dept}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => EmployeeDetailPage(
-                                employee: employee,
-                                apiClient: widget.apiClient,
-                                onDataChanged: widget.onDataChanged,
+                return RefreshIndicator(
+                  onRefresh: () async => _reload(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final employee = list[index];
+                      return Card(
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.navy.withValues(alpha: 0.1),
+                            foregroundColor: AppColors.navy,
+                            child: Text(
+                              employee.initials,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          title: Text(
+                            employee.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              '${employee.id} • ${employee.dept} • ${employee.position}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    );
-                  },
+                          ),
+                          trailing: RiskBadge(
+                            label: employee.riskLabel,
+                            scoreText: employee.risk,
+                          ),
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => EmployeeDetailPage(
+                                  employee: employee,
+                                  apiClient: widget.apiClient,
+                                  firestoreService: widget.firestoreService,
+                                  onDataChanged: () {
+                                    widget.onDataChanged();
+                                    _reload();
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
                 );
               },
             ),
